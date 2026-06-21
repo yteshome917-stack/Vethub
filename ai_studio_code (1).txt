@@ -1,0 +1,258 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutDashboard, BookOpen, PenTool, CheckCircle2, 
+  Clock, Bell, ChevronRight, Search, Menu, X, Info, 
+  Timer, Award, BookMarked, BarChart3, GraduationCap
+} from 'lucide-react';
+
+// --- DATA STRUCTURES ---
+const THEMATIC_AREAS = [
+  { id: "01", title: "Legislation, Ethics & Welfare", courses: ["Veterinary Ethics", "Jurisprudence", "Behavior"], comps: ["OIE Welfare Standards", "Vet Proclamations"] },
+  { id: "02", title: "Animal Pathogens & Host Defense", courses: ["Microbiology", "Immunology", "Parasitology"], comps: ["Pathogenesis", "Vaccine Protocols"] },
+  { id: "03", title: "Clinical Diagnosis", courses: ["Physical Diagnosis", "Clinical Path", "Imaging"], comps: ["Lab Results", "X-Ray Interpretation"] },
+  { id: "04", title: "Farm Animal Medicine", courses: ["Bovine", "Ovine", "Poultry"], comps: ["Herd Health", "Infectious Diseases"] },
+  { id: "05", title: "Small Animal Medicine", courses: ["Canine", "Feline", "Equine"], comps: ["Internal Med", "Emergency Care"] },
+  { id: "06", title: "Veterinary Surgery", courses: ["General Surgery", "Anesthesiology"], comps: ["Surgical Techniques", "Pain Management"] },
+  { id: "07", title: "Theriogenology", courses: ["Obstetrics", "Repro Biotech"], comps: ["Infertility", "Pregnancy Diagnosis"] },
+  { id: "08", title: "Veterinary Public Health", courses: ["Zoonoses", "Food Safety", "Epidemiology"], comps: ["Meat Inspection", "Outbreak Control"] },
+  { id: "09", title: "Pharmacology & Toxicology", courses: ["Drug Kinetics", "Toxic Plants"], comps: ["Dosage Calc", "Withdrawal Periods"] },
+  { id: "10", title: "Clinical Practices", courses: ["Hospital Mgmt", "Professionalism"], comps: ["Communication", "Clinic Workflow"] }
+];
+
+const BLUEPRINT = [
+  { id: 1, title: "Foundation", weeks: "1-4", areas: "01, 08, 09", status: "completed" },
+  { id: 2, title: "Basic Sciences", weeks: "5-8", areas: "02", status: "current" },
+  { id: 3, title: "Clinical Sciences I", weeks: "9-13", areas: "03", status: "locked" },
+  { id: 4, title: "Clinical Sciences II", weeks: "14-17", areas: "04, 05", status: "locked" },
+  { id: 5, title: "Public Health & Repro", weeks: "18-21", areas: "06, 07", status: "locked" },
+  { id: 6, title: "Revision & Mock Exams", weeks: "22-24", areas: "10 & Mocks", status: "locked" },
+];
+
+const DAILY_SLOTS = [
+  { id: 1, name: "Early Morning Revision", stdTime: "04:30", target: "Check notes from yesterday" },
+  { id: 2, name: "Main Focus Block", stdTime: "08:30", target: "Area 02: Pathogens & Defense" },
+  { id: 3, name: "Clinical Case Practice", stdTime: "13:00", target: "Solve 20 Case Scenarios" },
+  { id: 4, name: "MCQ Practice Session", stdTime: "17:00", target: "Solve 100 random questions" },
+];
+
+const MOCK_QUESTIONS = [
+  { id: 1, theme: "02", text: "Which virus causes Blue Tongue in sheep?", options: ["Orbivirus", "Poxvirus", "Lyssavirus", "Herpesvirus"], correct: 0, rational: "Orbivirus is transmitted by Culicoides midges." },
+  { id: 2, theme: "08", text: "Standard temperature for autoclave sterilization?", options: ["100C", "115C", "121C", "140C"], correct: 2, rational: "121C is standard to kill bacterial spores." },
+  { id: 3, theme: "04", text: "Papple shape in a cow indicates?", options: ["Bloat", "Vagus Indigestion", "Torsion", "LDA"], correct: 1, rational: "Vagus Indigestion creates the Pear/Apple shape." },
+];
+
+// --- APP COMPONENT ---
+
+export default function VetHubApp() {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [isEthiopian, setIsEthiopian] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [answers, setAnswers] = useState({});
+  const [showRationale, setShowRationale] = useState(null);
+
+  // Persistence logic
+  useEffect(() => {
+    const savedTz = localStorage.getItem('vethub_tz');
+    if (savedTz) setIsEthiopian(JSON.parse(savedTz));
+  }, []);
+
+  const toggleTz = () => {
+    setIsEthiopian(!isEthiopian);
+    localStorage.setItem('vethub_tz', JSON.stringify(!isEthiopian));
+  };
+
+  const formatTime = (timeStr) => {
+    if (!isEthiopian) return timeStr;
+    const [h, m] = timeStr.split(':').map(Number);
+    let etH = h - 6;
+    if (etH <= 0) etH += 12;
+    if (etH > 12) etH -= 12;
+    return `${etH}:${m === 0 ? '00' : m} ${h >= 6 && h < 18 ? 'ቀን' : 'ማታ'}`;
+  };
+
+  return (
+    <div className="flex min-h-screen bg-[#F8FAFC]">
+      {/* SIDEBAR */}
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 transition-all duration-300 hidden md:flex flex-col text-white`}>
+        <div className="p-6 border-b border-slate-800 flex items-center gap-3">
+          <div className="bg-blue-600 p-2 rounded-lg text-white"><GraduationCap size={24}/></div>
+          {sidebarOpen && <span className="font-bold text-xl tracking-tight">VetHub <span className="text-blue-400 text-xs">DVM</span></span>}
+        </div>
+        <nav className="p-4 space-y-2 mt-4">
+          {[
+            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { id: 'syllabus', label: 'Syllabus', icon: BookMarked },
+            { id: 'practice', label: 'Practice MCQs', icon: PenTool },
+            { id: 'mock', label: 'Mock Exam', icon: Timer },
+          ].map((item) => (
+            <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center gap-4 p-3 rounded-xl transition ${activeTab === item.id ? 'bg-blue-600 shadow-lg text-white' : 'text-slate-400 hover:bg-slate-800'}`}>
+              <item.icon size={20} />
+              {sidebarOpen && <span className="font-medium">{item.label}</span>}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      {/* MAIN CONTENT */}
+      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+        {/* HEADER */}
+        <header className="h-16 bg-white border-b flex items-center justify-between px-6 shadow-sm z-10">
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 hover:bg-slate-100 rounded-lg"><Menu size={20}/></button>
+          
+          <div className="flex items-center gap-4">
+            <div className="flex bg-slate-100 p-1 rounded-full border">
+              <button onClick={() => toggleTz()} className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase transition ${!isEthiopian ? 'bg-white shadow text-blue-600' : 'text-slate-500'}`}>Standard</button>
+              <button onClick={() => toggleTz()} className={`px-4 py-1.5 rounded-full text-[10px] font-bold uppercase transition ${isEthiopian ? 'bg-white shadow text-blue-600' : 'text-slate-500'}`}>Ethiopian</button>
+            </div>
+            <div className="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center font-bold text-slate-600">DR</div>
+          </div>
+        </header>
+
+        {/* VIEW AREA */}
+        <main className="flex-1 overflow-y-auto p-4 md:p-8">
+          {activeTab === 'dashboard' && <Dashboard isEthiopian={isEthiopian} formatTime={formatTime} />}
+          {activeTab === 'syllabus' && <Syllabus />}
+          {activeTab === 'practice' && <Practice answers={answers} setAnswers={setAnswers} showRationale={showRationale} setShowRationale={setShowRationale} />}
+          {activeTab === 'mock' && <MockSimulation />}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+// --- SUBVIEWS ---
+
+function Dashboard({ isEthiopian, formatTime }) {
+  return (
+    <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-slate-900 rounded-[2rem] p-8 text-white relative overflow-hidden">
+          <div className="relative z-10">
+            <h1 className="text-3xl font-bold mb-2">Month 2: Basic Sciences</h1>
+            <p className="text-slate-400 mb-6">Focus on Area 02 Competencies this week.</p>
+            <div className="w-full bg-slate-800 rounded-full h-3 mb-2">
+              <div className="bg-blue-500 h-3 rounded-full w-[18%]"></div>
+            </div>
+            <span className="text-xs text-slate-400">Total Blueprint Progress: 18%</span>
+          </div>
+          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl"></div>
+        </div>
+        
+        <div className="bg-white border rounded-[2rem] p-6 shadow-sm">
+          <h3 className="font-bold flex items-center gap-2 mb-4 text-slate-800"><Clock size={18} className="text-blue-500"/> Today's Slots</h3>
+          <div className="space-y-4">
+            {DAILY_SLOTS.map(slot => (
+              <div key={slot.id} className="flex gap-4 border-l-4 border-blue-500 pl-4 py-1">
+                <div>
+                  <p className="text-xs font-black text-blue-600">{formatTime(slot.stdTime)}</p>
+                  <p className="text-sm font-bold text-slate-700">{slot.name}</p>
+                  <p className="text-[10px] text-slate-400">{slot.target}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-xl font-bold text-slate-800 mb-6">6-Month Roadmap</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {BLUEPRINT.map(m => (
+            <div key={m.id} className={`p-6 rounded-[1.5rem] border bg-white ${m.status === 'current' ? 'ring-2 ring-blue-500 border-transparent' : 'border-slate-100'}`}>
+              <div className="flex justify-between mb-4">
+                <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded ${m.status === 'completed' ? 'bg-green-100 text-green-700' : m.status === 'current' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-100 text-slate-400'}`}>
+                  {m.status}
+                </span>
+                <span className="text-xs text-slate-400">{m.weeks}</span>
+              </div>
+              <h4 className="font-bold text-slate-800 mb-1">{m.title}</h4>
+              <p className="text-xs text-slate-400">Thematic Areas: {m.areas}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Syllabus() {
+  return (
+    <div className="max-w-4xl mx-auto space-y-4">
+      <h2 className="text-2xl font-bold mb-6">Course Directory</h2>
+      {THEMATIC_AREAS.map(area => (
+        <details key={area.id} className="group bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+          <summary className="flex items-center justify-between p-5 cursor-pointer list-none hover:bg-slate-50">
+            <div className="flex items-center gap-4">
+              <span className="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-lg font-bold text-sm text-slate-600">{area.id}</span>
+              <span className="font-bold text-slate-700">{area.title}</span>
+            </div>
+            <ChevronRight className="group-open:rotate-90 transition" size={20}/>
+          </summary>
+          <div className="px-16 pb-6 pt-2 space-y-4">
+            <div>
+              <p className="text-[10px] font-black uppercase text-blue-600 mb-2">Courses</p>
+              <div className="flex flex-wrap gap-2">
+                {area.courses.map(c => <span key={c} className="bg-slate-50 border px-3 py-1 rounded-full text-xs text-slate-600">{c}</span>)}
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase text-green-600 mb-2">OIE Competencies</p>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {area.comps.map(comp => <li key={comp} className="text-xs text-slate-500 flex items-center gap-2"><CheckCircle2 size={12} className="text-green-500"/> {comp}</li>)}
+              </ul>
+            </div>
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function Practice({ answers, setAnswers, showRationale, setShowRationale }) {
+  const handleSelect = (qId, idx) => {
+    setAnswers({ ...answers, [qId]: idx });
+    setShowRationale(qId);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Quick Drill</h2>
+        <div className="bg-blue-600 text-white px-4 py-1 rounded-full text-sm font-bold shadow-lg">Session Score: 0/0</div>
+      </div>
+      {MOCK_QUESTIONS.map(q => (
+        <div key={q.id} className="bg-white border rounded-[2rem] p-8 shadow-sm">
+          <span className="text-[10px] font-black uppercase text-blue-500">Thematic Area {q.theme}</span>
+          <p className="text-lg font-medium text-slate-800 mt-2 mb-6">{q.text}</p>
+          <div className="space-y-3">
+            {q.options.map((opt, i) => (
+              <button key={i} onClick={() => handleSelect(q.id, i)} className={`w-full text-left p-4 rounded-2xl border-2 transition ${answers[q.id] === i ? (i === q.correct ? 'bg-green-50 border-green-500 text-green-700' : 'bg-red-50 border-red-500 text-red-700') : 'border-slate-100 hover:border-slate-200'}`}>
+                {opt}
+              </button>
+            ))}
+          </div>
+          {showRationale === q.id && (
+            <div className="mt-6 p-4 bg-slate-50 rounded-2xl border border-slate-100 flex gap-3 text-sm text-slate-600 italic">
+              <Info size={16} className="text-blue-500 shrink-0"/> {q.rational}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MockSimulation() {
+  return (
+    <div className="h-full flex items-center justify-center text-center p-8 bg-white border border-dashed border-slate-300 rounded-[3rem] max-w-4xl mx-auto">
+      <div>
+        <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <Timer size={40} className="text-blue-600" />
+        </div>
+        <h2 className="text-3xl font-bold text-slate-800 mb-4">Start Full Mock Exam?</h2>
+        <p className="text-slate-500 mb-8 max-w-md">100 Questions • 120 Minutes • Exam Conditions. Your result will be saved to Month 6 analytics.</p>
+        <button className="bg-slate-900 text-white px-10 py-4 rounded-[1.5rem] font-bold text-lg shadow-xl hover:bg-slate-800 transition">Begin Examination</button>
+      </div>
+    </div>
+  );
+}
